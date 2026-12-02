@@ -61,9 +61,9 @@ function setCalendar(mode){
  $('birthHint').textContent=mode==='hijri'?'اختر تاريخ الميلاد بالتقويم الهجري':'اختر تاريخ الميلاد بالتقويم الميلادي';
  if(mode==='hijri') renderHijriPicker();
 }
-function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d)}
-function hijriParts(d){let f;try{f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}catch(_){f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}const a=f.formatToParts(d);const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=parseInt(String(x.value).replace(/[^0-9٠-٩۰-۹]/g,''),10);if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};return {d:get('day'),m:get('month'),y:get('year')}}
-function findGregorian(y,m,day){const gy=Math.floor(622+y*0.970224);const start=new Date(Date.UTC(gy-1,0,1));for(let i=0;i<=1100;i++){const d=new Date(start);d.setUTCDate(start.getUTCDate()+i);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
+function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(d)}
+function hijriParts(d){let f;try{f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})}catch(_){f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})}const a=f.formatToParts(d);const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=parseInt(String(x.value).replace(/[^0-9٠-٩۰-۹]/g,''),10);if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};return {d:get('day'),m:get('month'),y:get('year')}}
+function findGregorian(y,m,day){const gy=Math.floor(622+y*0.970224);const start=Date.UTC(gy-1,0,1,12);for(let i=0;i<=1100;i++){const d=new Date(start+i*86400000);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
 function initHijriSelectors(){
  const p=hijriParts(new Date()), min=p.y-80, max=p.y+2;
  $('hpMonth').innerHTML=hijriMonths.map((n,i)=>'<option value="'+(i+1)+'">'+n+'</option>').join('');
@@ -75,7 +75,7 @@ function renderHijriPicker(){
  $('hpMonth').value=String(hijriCursor.m);$('hpYear').value=String(hijriCursor.y);
  const first=findGregorian(hijriCursor.y,hijriCursor.m,1);
  if(!first){$('hpGrid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:20px">تعذر تحديد هذا الشهر</div>';return;}
- const days=[];for(let i=0;i<31;i++){const d=new Date(first);d.setUTCDate(first.getUTCDate()+i);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}
+ const days=[];for(let i=0;i<31;i++){const d=new Date(first.getTime()+i*86400000);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}
  const firstDay=first.getUTCDay();let html='';for(let i=0;i<firstDay;i++)html+='<button class="empty" type="button" tabindex="-1"></button>';
  days.forEach(d=>{const p=hijriParts(d),iso=d.toISOString().slice(0,10),h=p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');html+='<button type="button" data-iso="'+iso+'" data-hijri="'+h+'" class="'+(h===selectedHijri?'selected':'')+'">'+p.d+'</button>'});
  $('hpGrid').innerHTML=html;
