@@ -62,7 +62,7 @@ function setCalendar(mode){
  if(mode==='hijri') renderHijriPicker();
 }
 function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d)}
-function hijriParts(d){let f;try{f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}catch(_){f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}const a=f.formatToParts(d);const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');return Number(x.value)};return {d:get('day'),m:get('month'),y:get('year')}}
+function hijriParts(d){let f;try{f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}catch(_){f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'})}const a=f.formatToParts(d);const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=parseInt(String(x.value).replace(/[^0-9٠-٩۰-۹]/g,''),10);if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};return {d:get('day'),m:get('month'),y:get('year')}}
 function findGregorian(y,m,day){const gy=Math.floor(622+y*0.970224);const start=new Date(Date.UTC(gy-1,0,1));for(let i=0;i<=1100;i++){const d=new Date(start);d.setUTCDate(start.getUTCDate()+i);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
 function initHijriSelectors(){
  const p=hijriParts(new Date()), min=p.y-80, max=p.y+2;
