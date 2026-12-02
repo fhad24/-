@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse;font-size:11px;background:#fff}th,td{b
 <button type="button" class="calbtn" id="gregBtn">ميلادي</button>
 </div>
 <label for="birth">تاريخ الميلاد</label>
-<input id="birth" type="date" autocomplete="bday">
+<div id="gregWrap"><input id="birth" type="date" autocomplete="bday"></div>
 <div id="hijriPicker" class="hijri-picker" style="display:none">
   <div class="hp-head"><button type="button" id="hpPrev">‹</button><strong id="hpTitle"></strong><button type="button" id="hpNext">›</button></div>
   <div class="hp-week"><span>أحد</span><span>اثن</span><span>ثلا</span><span>أرب</span><span>خمي</span><span>جمع</span><span>سبت</span></div>
@@ -45,18 +45,28 @@ const max=(r.subjects||[]).reduce((a,s)=>a+Number(s.max||0),0),tot=(r.subjects||
 const a=r.attendance_summary||{};
 $('summary').innerHTML=max?[['مجموع الدرجات',tot+' / '+max],['النسبة',pct+'%'],['درجة المواظبة',r.attendance['المواظبة']??'—'],['السلوك المتميز',r.attendance['السلوك المتميز']??'—'],['السلوك الإيجابي',r.attendance['السلوك الإيجابي']??'—']]:[['حاضر',a.present??0],['غياب',a.absent??0],['تأخر',a.late??0],['استئذان',a.excused??0]] .map(x=>'<div class="sum"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('');
 $('loginCard').style.display='none';$('reportCard').style.display='block';window.scrollTo({top:0,behavior:'smooth'})}
-let calendar='hijri', hijriCursor={y:1448,m:1}, selectedGregorian='';
+let calendar='hijri', hijriCursor={y:1448,m:1}, selectedGregorian='', selectedHijri='';
+function setCalendar(mode){
+ calendar=mode;
+ $('hijriBtn').classList.toggle('active',mode==='hijri');
+ $('gregBtn').classList.toggle('active',mode==='gregorian');
+ $('hijriPicker').style.display=mode==='hijri'?'block':'none';
+ $('gregWrap').style.display=mode==='gregorian'?'block':'none';
+ $('birthHint').textContent=mode==='hijri'?'اختر تاريخ الميلاد بالتقويم الهجري':'اختر تاريخ الميلاد بالتقويم الميلادي';
+ if(mode==='hijri') renderHijriPicker();
+}
 function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).format(d)}
 function hijriParts(d){const a=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d);return {d:+a.find(x=>x.type==='day').value,m:+a.find(x=>x.type==='month').value,y:+a.find(x=>x.type==='year').value}}
 function findGregorian(y,m,day){const approx=new Date(Date.UTC(y-622,0,1));let start=new Date(approx);start.setUTCDate(start.getUTCDate()-120);for(let i=0;i<500;i++){const d=new Date(start);d.setUTCDate(start.getUTCDate()+i);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
-function renderHijriPicker(){const first=findGregorian(hijriCursor.y,hijriCursor.m,1);if(!first)return;const days=[];for(let i=0;i<31;i++){const d=new Date(first);d.setUTCDate(first.getUTCDate()+i);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}$('hpTitle').textContent=fmtHijri(first).replace(/١|٢|٣|٤|٥|٦|٧|٨|٩|٠/g,'');const firstDay=first.getUTCDay();let html='';for(let i=0;i<firstDay;i++)html+='<button class="empty" type="button"></button>';days.forEach(d=>{const p=hijriParts(d);const iso=d.toISOString().slice(0,10);html+='<button type="button" data-iso="'+iso+'">'+p.d+'</button>'});$('hpGrid').innerHTML=html;$('hpGrid').querySelectorAll('button[data-iso]').forEach(b=>b.onclick=()=>{selectedGregorian=b.dataset.iso;$('birth').value=selectedGregorian;$('birth').style.display='none';$('birthHint').textContent='تم اختيار: '+fmtHijri(new Date(selectedGregorian+'T00:00:00Z'))+' (هجري)';$('hijriPicker').style.display='none'})}
-function openHijri(){calendar='hijri';$('birth').style.display='none';$('hijriPicker').style.display='block';if(!hijriCursor.y){const p=hijriParts(new Date());hijriCursor={y:p.y-15,m:p.m}}renderHijriPicker()}
+function renderHijriPicker(){const first=findGregorian(hijriCursor.y,hijriCursor.m,1);if(!first)return;const days=[];for(let i=0;i<31;i++){const d=new Date(first);d.setUTCDate(first.getUTCDate()+i);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}$('hpTitle').textContent=fmtHijri(first).replace(/١|٢|٣|٤|٥|٦|٧|٨|٩|٠/g,'');const firstDay=first.getUTCDay();let html='';for(let i=0;i<firstDay;i++)html+='<button class="empty" type="button"></button>';days.forEach(d=>{const p=hijriParts(d);const iso=d.toISOString().slice(0,10);html+='<button type="button" data-iso="'+iso+'">'+p.d+'</button>'});$('hpGrid').innerHTML=html;$('hpGrid').querySelectorAll('button[data-iso]').forEach(b=>b.onclick=()=>{selectedGregorian=b.dataset.iso;selectedHijri=p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');$('birth').value=selectedGregorian;$('birthHint').textContent='تم اختيار: '+fmtHijri(new Date(selectedGregorian+'T00:00:00Z'))+' (هجري)';$('hijriPicker').style.display='none'})}
+function openHijri(){setCalendar('hijri');if(!hijriCursor.y){const p=hijriParts(new Date());hijriCursor={y:p.y-15,m:p.m}}renderHijriPicker()}
 
-$('hijriBtn').onclick=()=>{$('hijriBtn').classList.add('active');$('gregBtn').classList.remove('active');$('birth').style.display='none';$('birthHint').textContent='اختر تاريخ الميلاد بالتقويم الهجري';openHijri()};
-$('gregBtn').onclick=()=>{calendar='gregorian';$('gregBtn').classList.add('active');$('hijriBtn').classList.remove('active');$('hijriPicker').style.display='none';$('birth').style.display='block';$('birthHint').textContent='اختر تاريخ الميلاد بالتقويم الميلادي';};
+$('hijriBtn').onclick=()=>setCalendar('hijri');
+$('gregBtn').onclick=()=>setCalendar('gregorian');
 $('hpPrev').onclick=()=>{hijriCursor.m--;if(hijriCursor.m<1){hijriCursor.m=12;hijriCursor.y--}renderHijriPicker()};
 $('hpNext').onclick=()=>{hijriCursor.m++;if(hijriCursor.m>12){hijriCursor.m=1;hijriCursor.y++}renderHijriPicker()};
-$('loginBtn').onclick=async()=>{const id=norm($('studentId').value),birth=norm($('birth').value),calendar;$('error').style.display='none';if(!id||!birth){$('error').textContent='يرجى إدخال الرقم وتاريخ الميلاد بشكل صحيح.';$('error').style.display='block';return}$('loginBtn').disabled=true;$('loginBtn').textContent='جاري التحقق...';try{const r=await api('student_period_report',{id,birth,calendar});render(r.report)}catch(e){$('error').textContent='بيانات الدخول غير صحيحة أو لا يوجد تقرير لهذه الفترة.';$('error').style.display='block'}finally{$('loginBtn').disabled=false;$('loginBtn').textContent='عرض تقرير الفترة'}};
+$('loginBtn').onclick=async()=>{const id=norm($('studentId').value),birth=calendar==='hijri'?selectedHijri:norm($('birth').value);$('error').style.display='none';if(!id||!birth){$('error').textContent='يرجى إدخال الرقم وتاريخ الميلاد بشكل صحيح.';$('error').style.display='block';return}$('loginBtn').disabled=true;$('loginBtn').textContent='جاري التحقق...';try{const r=await api('student_period_report',{id,birth,calendar});render(r.report)}catch(e){$('error').textContent='بيانات الدخول غير صحيحة أو لا يوجد تقرير لهذه الفترة.';$('error').style.display='block'}finally{$('loginBtn').disabled=false;$('loginBtn').textContent='عرض تقرير الفترة'}};
+setCalendar('hijri');
 $('backBtn').onclick=()=>{$('reportCard').style.display='none';$('loginCard').style.display='block';window.scrollTo({top:0,behavior:'smooth'})};
 Promise.allSettled([api('school_settings_public')]).then(([x])=>{if(x.status==='fulfilled'){const s=x.value.settings||{};if(s.ministry_logo)$('ministryLogo').innerHTML='<img src="'+esc(s.ministry_logo)+'" alt="">';if(s.school_logo)$('schoolLogo').innerHTML='<img src="'+esc(s.school_logo)+'" alt="">';}});
 </script></body></html>
