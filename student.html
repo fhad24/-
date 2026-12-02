@@ -52,17 +52,25 @@ let calendar='hijri', hijriCursor={y:0,m:0}, selectedGregorian='', selectedHijri
 const hijriMonths=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
 function setCalendar(mode){
  calendar=mode;
- if(mode==='hijri' && !hijriCursor.y){const p=hijriParts(new Date());hijriCursor={y:p.y,m:p.m};}
  $('hijriBtn').classList.toggle('active',mode==='hijri');
  $('gregBtn').classList.toggle('active',mode==='gregorian');
  $('hijriWrap').style.display=mode==='hijri'?'block':'none';
  $('gregWrap').style.display=mode==='gregorian'?'block':'none';
- $('hijriPicker').style.display=mode==='hijri'?'block':'none';
+ $('hijriPicker').style.setProperty('display',mode==='hijri'?'block':'none','important');
  $('birthHint').textContent=mode==='hijri'?'اختر تاريخ الميلاد بالتقويم الهجري':'اختر تاريخ الميلاد بالتقويم الميلادي';
- if(mode==='hijri') renderHijriPicker();
+ if(mode==='hijri'){
+  try{if(!hijriCursor.y){const p=hijriParts(new Date());hijriCursor={y:p.y,m:p.m};}renderHijriPicker();}
+  catch(e){$('hpError').textContent='تعذر تشغيل التقويم الهجري: '+(e&&e.message?e.message:'خطأ غير معروف');$('hpError').style.display='block';$('hpGrid').innerHTML='';}
+ }
 }
 function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(d)}
-function hijriParts(d){let f;try{f=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})}catch(_){f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'})}const a=f.formatToParts(d);const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=parseInt(String(x.value).replace(/[^0-9٠-٩۰-۹]/g,''),10);if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};return {d:get('day'),m:get('month'),y:get('year')}}
+function hijriParts(d){
+ const f=new Intl.DateTimeFormat('en-US',{calendar:'islamic-umalqura',numberingSystem:'latn',day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
+ const a=f.formatToParts(d);
+ const digits=s=>String(s).replace(/[٠-٩]/g,x=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/[۰-۹]/g,x=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x)));
+ const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=Number(digits(x.value).replace(/[^0-9]/g,''));if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};
+ return {d:get('day'),m:get('month'),y:get('year')};
+}
 function findGregorian(y,m,day){const gy=Math.floor(622+y*0.970224);const start=Date.UTC(gy-1,0,1,12);for(let i=0;i<=1100;i++){const d=new Date(start+i*86400000);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
 function initHijriSelectors(){
  const p=hijriParts(new Date()), min=p.y-80, max=p.y+2;
@@ -71,15 +79,19 @@ function initHijriSelectors(){
  $('hpMonth').value=String(hijriCursor.m);$('hpYear').value=String(hijriCursor.y);
 }
 function renderHijriPicker(){
- if(!$('hpMonth').options.length)initHijriSelectors();
- $('hpMonth').value=String(hijriCursor.m);$('hpYear').value=String(hijriCursor.y);
- const first=findGregorian(hijriCursor.y,hijriCursor.m,1);
- if(!first){$('hpGrid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:20px">تعذر تحديد هذا الشهر</div>';return;}
- const days=[];for(let i=0;i<31;i++){const d=new Date(first.getTime()+i*86400000);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}
- const firstDay=first.getUTCDay();let html='';for(let i=0;i<firstDay;i++)html+='<button class="empty" type="button" tabindex="-1"></button>';
- days.forEach(d=>{const p=hijriParts(d),iso=d.toISOString().slice(0,10),h=p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');html+='<button type="button" data-iso="'+iso+'" data-hijri="'+h+'" class="'+(h===selectedHijri?'selected':'')+'">'+p.d+'</button>'});
- $('hpGrid').innerHTML=html;
- $('hpGrid').querySelectorAll('button[data-iso]').forEach(b=>b.onclick=()=>{selectedGregorian=b.dataset.iso;selectedHijri=b.dataset.hijri;$('birth').value=selectedGregorian;$('hijriInputText').textContent=fmtHijri(new Date(selectedGregorian+'T00:00:00Z'));$('birthHint').textContent='تم اختيار التاريخ الهجري';$('hijriPicker').style.display='none'});
+ $('hpError').style.display='none';
+ try{
+  if(!$('hpMonth').options.length)initHijriSelectors();
+  $('hpMonth').value=String(hijriCursor.m);$('hpYear').value=String(hijriCursor.y);
+  const first=findGregorian(hijriCursor.y,hijriCursor.m,1);
+  if(!first)throw new Error('لم يتم العثور على بداية الشهر الهجري');
+  const days=[];for(let i=0;i<31;i++){const d=new Date(first.getTime()+i*86400000);const p=hijriParts(d);if(p.y!==hijriCursor.y||p.m!==hijriCursor.m)break;days.push(d)}
+  if(!days.length)throw new Error('لم يتم إنشاء أيام الشهر');
+  const firstDay=first.getUTCDay();let html='';for(let i=0;i<firstDay;i++)html+='<button class="empty" type="button" tabindex="-1"></button>';
+  days.forEach(d=>{const p=hijriParts(d),iso=d.toISOString().slice(0,10),h=p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');html+='<button type="button" data-iso="'+iso+'" data-hijri="'+h+'" class="'+(h===selectedHijri?'selected':'')+'">'+p.d+'</button>'});
+  $('hpGrid').innerHTML=html;
+  $('hpGrid').querySelectorAll('button[data-iso]').forEach(b=>b.onclick=()=>{selectedGregorian=b.dataset.iso;selectedHijri=b.dataset.hijri;$('birth').value=selectedGregorian;$('hijriInputText').textContent=fmtHijri(new Date(selectedGregorian+'T00:00:00Z'));$('birthHint').textContent='تم اختيار التاريخ الهجري';$('hijriPicker').style.display='none'});
+ }catch(e){$('hpError').textContent='تعذر عرض التقويم الهجري: '+(e&&e.message?e.message:'خطأ غير معروف');$('hpError').style.display='block';$('hpGrid').innerHTML='';}
 }
 $('hpMonth').onchange=()=>{hijriCursor.m=Number($('hpMonth').value);renderHijriPicker()};
 $('hpYear').onchange=()=>{hijriCursor.y=Number($('hpYear').value);renderHijriPicker()};
