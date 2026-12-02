@@ -1,5 +1,7 @@
 name: Package student portal only
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 jobs:
   zip:
