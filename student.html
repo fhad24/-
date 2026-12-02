@@ -63,15 +63,25 @@ function setCalendar(mode){
   catch(e){$('hpError').textContent='تعذر تشغيل التقويم الهجري: '+(e&&e.message?e.message:'خطأ غير معروف');$('hpError').style.display='block';$('hpGrid').innerHTML='';}
  }
 }
-function fmtHijri(d){return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(d)}
+const hijriPartsFormatter=new Intl.DateTimeFormat('en-US',{calendar:'islamic-umalqura',numberingSystem:'latn',day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
+const hijriDisplayFormatter=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+function fmtHijri(d){return hijriDisplayFormatter.format(d)}
 function hijriParts(d){
- const f=new Intl.DateTimeFormat('en-US',{calendar:'islamic-umalqura',numberingSystem:'latn',day:'numeric',month:'numeric',year:'numeric',timeZone:'UTC'});
- const a=f.formatToParts(d);
- const digits=s=>String(s).replace(/[٠-٩]/g,x=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/[۰-۹]/g,x=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x)));
- const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=Number(digits(x.value).replace(/[^0-9]/g,''));if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};
+ const a=hijriPartsFormatter.formatToParts(d);
+ const get=t=>{const x=a.find(v=>v.type===t);if(!x)throw new Error('تعذر قراءة '+t+' من التاريخ');const n=Number(String(x.value).replace(/[^0-9]/g,''));if(!Number.isFinite(n))throw new Error('قيمة '+t+' غير صالحة: '+x.value);return n};
  return {d:get('day'),m:get('month'),y:get('year')};
 }
-function findGregorian(y,m,day){const gy=Math.floor(622+y*0.970224);const start=Date.UTC(gy-1,0,1,12);for(let i=0;i<=1100;i++){const d=new Date(start+i*86400000);const p=hijriParts(d);if(p.y===y&&p.m===m&&p.d===day)return d}return null}
+function findGregorian(y,m,day){
+ const gy=Math.floor(622+y*0.970224);
+ let lo=Math.floor(Date.UTC(gy-1,0,1)/86400000),hi=Math.floor(Date.UTC(gy+2,0,1)/86400000);
+ const target=y*10000+m*100+day;
+ while(lo<hi){
+  const mid=Math.floor((lo+hi)/2),p=hijriParts(new Date(mid*86400000)),value=p.y*10000+p.m*100+p.d;
+  if(value<target)lo=mid+1;else hi=mid;
+ }
+ const found=new Date(lo*86400000),p=hijriParts(found);
+ return p.y===y&&p.m===m&&p.d===day?found:null;
+}
 function initHijriSelectors(){
  const p=hijriParts(new Date()), min=p.y-80, max=p.y+2;
  $('hpMonth').innerHTML=hijriMonths.map((n,i)=>'<option value="'+(i+1)+'">'+n+'</option>').join('');
