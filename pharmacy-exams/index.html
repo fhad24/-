@@ -65,12 +65,12 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
  </main>
  <aside>
   <section class="panel login">
-   <h2>الدخول إلى المنصة</h2><p>اختر نوع الحساب. الدخول مستقل عن حساب نظام شؤون الطلاب.</p>
+   <h2>الدخول إلى المنصة</h2><p>اختر نوع الحساب، ثم أدخل رقم الهوية وكلمة مرور حساب منصة الاختبارات.</p>
    <div class="role"><button type="button" class="selected" id="studentRole">طالب</button><button type="button" id="guardianRole">ولي أمر</button></div>
-   <label class="field"><span id="identityLabel">رقم الهوية / الإقامة</span><input id="identity" inputmode="numeric" autocomplete="username" placeholder="أدخل رقم الهوية" disabled></label>
-   <label class="field"><span>كلمة المرور</span><input type="password" autocomplete="current-password" placeholder="تُفعّل عند ربط الحسابات" disabled></label>
-   <button class="primary" type="button" disabled>تسجيل الدخول</button>
-   <div class="secure">🔐 لا تُرسل بياناتك إلى أي جهة من هذه الصفحة. سيتم تفعيل الدخول بعد إعداد قاعدة مستقلة وآمنة للمنصة.</div>
+   <label class="field"><span id="identityLabel">رقم الهوية / الإقامة</span><input id="identity" inputmode="numeric" autocomplete="username" placeholder="أدخل رقم الهوية" required></label>
+   <label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور" required></label>
+   <button class="primary" id="loginBtn" type="button">تسجيل الدخول</button><p id="loginStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.8;margin:10px 0 0;color:#6c817b"></p>
+   <div class="secure">🔐 اتصال الدخول مشفّر عبر خدمة المصادقة المستقلة للمنصة. لا تستخدم كلمة مرور نظام شؤون الطلاب.</div>
    <div class="info"><b>ماذا ستجد بعد الدخول؟</b><ul><li>استكمال المحاولة من آخر نقطة.</li><li>نتائج كل مجموعة من 20 سؤالًا.</li><li>شرح الإجابات ومراجع علمية.</li><li>سجل المحاولات ومؤشر التقدم.</li></ul></div>
   </section>
   <section class="panel" style="margin-top:16px"><b style="font-size:14px">مراجع علمية موثوقة</b><p style="font-size:11px;line-height:1.9;color:#71857d;margin:8px 0 0">سيُرفق بكل سؤال مرجع مباشر من جهات علمية ورسمية مثل SCFHS وSFDA وFDA وNIH وCDC وWHO والإرشادات السريرية المعتمدة.</p></section>
@@ -80,7 +80,28 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
 </div>
 <script>
 const student=document.getElementById('studentRole'),guardian=document.getElementById('guardianRole'),label=document.getElementById('identityLabel');
-student.addEventListener('click',()=>{student.classList.add('selected');guardian.classList.remove('selected');label.textContent='رقم الهوية / الإقامة للطالب'});
-guardian.addEventListener('click',()=>{guardian.classList.add('selected');student.classList.remove('selected');label.textContent='رقم الهوية / الإقامة لولي الأمر'});
+let selectedRole='student';
+const statusBox=document.getElementById('loginStatus');
+student.addEventListener('click',()=>{selectedRole='student';student.classList.add('selected');guardian.classList.remove('selected');label.textContent='رقم الهوية / الإقامة للطالب';});
+guardian.addEventListener('click',()=>{selectedRole='guardian';guardian.classList.add('selected');student.classList.remove('selected');label.textContent='رقم الهوية / الإقامة لولي الأمر';});
+const SUPABASE_URL='https://dyjcaajjkzllmhyhoqwr.supabase.co';
+const SUPABASE_KEY='sb_publishable_ESb2ORG_3jpVmvPEIpnH5A_xgtHT-X0';
+document.getElementById('loginBtn').addEventListener('click',async()=>{
+ const identity=document.getElementById('identity').value.trim();
+ const password=document.getElementById('password').value;
+ if(!identity||!password){statusBox.style.color='#a15c24';statusBox.textContent='أدخل رقم الهوية وكلمة المرور أولاً.';return;}
+ const btn=document.getElementById('loginBtn');btn.disabled=true;btn.textContent='جارٍ التحقق...';statusBox.textContent='';
+ try{
+  const response=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({email:identity+'@sple.shurahbil.local',password:password})});
+  const data=await response.json();
+  if(!response.ok||!data.access_token)throw new Error('بيانات الدخول غير صحيحة أو الحساب غير مفعّل.');
+  const profileResponse=await fetch(SUPABASE_URL+'/rest/v1/user_profiles?select=role,display_name&user_id=eq.'+encodeURIComponent(data.user.id),{headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+data.access_token}});
+  const profiles=await profileResponse.json();
+  if(!profileResponse.ok||!profiles.length||profiles[0].role!==selectedRole)throw new Error('نوع الحساب لا يطابق بيانات الدخول.');
+  sessionStorage.setItem('sple_session',JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at,profile:profiles[0]}));
+  statusBox.style.color='#13745f';statusBox.textContent='مرحباً '+profiles[0].display_name+'، تم تسجيل الدخول بنجاح. ستظهر النماذج المتاحة عند نشر بنك الأسئلة.';
+ }catch(error){statusBox.style.color='#a34d3e';statusBox.textContent=error.message||'تعذر تسجيل الدخول. حاول مرة أخرى.';}
+ finally{btn.disabled=false;btn.textContent='تسجيل الدخول';}
+});
 </script>
 </body></html>
