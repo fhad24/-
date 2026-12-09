@@ -116,7 +116,7 @@ document.getElementById('loginBtn').addEventListener('click',async()=>{
   const profiles=await profileResponse.json();
   if(!profileResponse.ok||!profiles.length||profiles[0].role!==selectedRole)throw new Error('نوع الحساب لا يطابق بيانات الدخول.');
   sessionStorage.setItem('sple_session',JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at,profile:profiles[0]}));
-  statusBox.style.color='#13745f';statusBox.textContent='مرحباً '+profiles[0].display_name+'، تم تسجيل الدخول بنجاح. ستظهر النماذج المتاحة عند نشر بنك الأسئلة.';
+  statusBox.style.color='#13745f';statusBox.textContent='مرحباً '+profiles[0].display_name+'، تم تسجيل الدخول بنجاح.';await loadModels(data.access_token);await resumeLastAttempt(data.access_token);
  }catch(error){statusBox.style.color='#a34d3e';statusBox.textContent=error.message||'تعذر تسجيل الدخول. حاول مرة أخرى.';}
  finally{btn.disabled=false;btn.textContent='تسجيل الدخول';}
 });
