@@ -48,10 +48,10 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
   <section class="panel">
    <div class="section-head"><div><h2>النماذج التدريبية</h2><p>اختر نموذجًا بعد تسجيل الدخول لمتابعة محاولتك.</p></div><span class="pill">10 × 100 سؤال</span></div>
    <div class="stats"><div class="stat"><b>1000</b><span>سؤال تدريبي أصلي</span></div><div class="stat"><b>20</b><span>سؤالًا في كل مرحلة</span></div><div class="stat"><b>5</b><span>مراحل في النموذج</span></div></div>
-   <div class="models">
+   <div class="models" id="modelsGrid">
     <div class="model"><div class="model-icon">📘</div><div><b>النموذج التدريبي 01</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🧬</div><div><b>النموذج التدريبي 02</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">💊</div><div><b>النموذج التدريبي 03</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🩺</div><div><b>النموذج التدريبي 04</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🔬</div><div><b>النموذج التدريبي 05</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">📚</div><div><b>النموذج التدريبي 06</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🧠</div><div><b>النموذج التدريبي 07</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">⚕️</div><div><b>النموذج التدريبي 08</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🧫</div><div><b>النموذج التدريبي 09</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div><div class="model"><div class="model-icon">🎓</div><div><b>النموذج التدريبي 10</b><small>100 سؤال · 5 مراحل · شرح عربي</small></div><span class="lock">🔒</span></div>
    </div>
-   <div class="notice">يجري إعداد بنك الأسئلة الأصلي والتحقق من المراجع العلمية وربط الحسابات وحفظ المحاولات. لن يبدأ الاختبار قبل اكتمال هذه المتطلبات؛ ولن تُعرض أسئلة مكررة بين النماذج.</div>
+   <div class="notice" id="modelsNotice">لن يُفتح أي نموذج قبل اكتمال أسئلته والتحقق منها.</div>
   </section>
   <section class="panel blueprint" id="blueprint">
    <div class="section-head"><div><h2>مخطط اختبار الهيئة</h2><p>التوزيع المعتمد للمجالات العلمية.</p></div><span class="pill">SPLE Blueprint</span></div>
@@ -70,6 +70,14 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
    <label class="field"><span id="identityLabel">رقم الهوية / الإقامة</span><input id="identity" inputmode="numeric" autocomplete="username" placeholder="أدخل رقم الهوية" required></label>
    <label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور" required></label>
    <button class="primary" id="loginBtn" type="button">تسجيل الدخول</button><p id="loginStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.8;margin:10px 0 0;color:#6c817b"></p>
+   <div id="signupBox" style="display:none;margin-top:14px;padding:14px;background:#f7faf8;border:1px solid var(--line);border-radius:14px">
+<h3 style="font-size:14px">إنشاء حساب مستقل للمنصة</h3>
+<label class="field"><span>الاسم الظاهر</span><input id="newDisplay" placeholder="اسم الطالب أو ولي الأمر"></label>
+<label class="field"><span>اسم المستخدم بالإنجليزية</span><input id="newUsername" placeholder="student01"></label>
+<label class="field"><span>كلمة المرور (8 خانات على الأقل)</span><input id="newPassword" type="password" placeholder="كلمة مرور خاصة"></label>
+<label class="field" id="linkCodeField" style="display:none"><span>رمز الطالب لولي الأمر</span><input id="studentLinkCode" placeholder="رمز الطالب"></label>
+<button class="primary" id="signupBtn" type="button">إنشاء الحساب</button><p id="signupStatus" style="font-size:12px;line-height:1.8"></p></div>
+<button class="secondary" id="signupToggle" type="button" style="width:100%;margin-top:10px;padding:10px;background:white;border:1px solid var(--line);border-radius:10px;color:var(--green)">إنشاء حساب جديد للمنصة</button>
    <div class="secure">🔐 اتصال الدخول مشفّر عبر خدمة المصادقة المستقلة للمنصة. لا تستخدم كلمة مرور نظام شؤون الطلاب.</div>
    <div class="info"><b>ماذا ستجد بعد الدخول؟</b><ul><li>استكمال المحاولة من آخر نقطة.</li><li>نتائج كل مجموعة من 20 سؤالًا.</li><li>شرح الإجابات ومراجع علمية.</li><li>سجل المحاولات ومؤشر التقدم.</li></ul></div>
   </section>
@@ -87,6 +95,7 @@ student.addEventListener('click',()=>{selectedRole='student';student.classList.a
 guardian.addEventListener('click',()=>{selectedRole='guardian';guardian.classList.add('selected');student.classList.remove('selected');label.textContent='رقم الهوية / الإقامة لولي الأمر';});
 const SUPABASE_URL='https://dyjcaajjkzllmhyhoqwr.supabase.co';
 const SUPABASE_KEY='sb_publishable_ESb2ORG_3jpVmvPEIpnH5A_xgtHT-X0';
+const API_URL=SUPABASE_URL+'/functions/v1/sple-api';
 document.getElementById('loginBtn').addEventListener('click',async()=>{
  const identity=document.getElementById('identity').value.trim();
  const password=document.getElementById('password').value;
@@ -104,5 +113,11 @@ document.getElementById('loginBtn').addEventListener('click',async()=>{
  }catch(error){statusBox.style.color='#a34d3e';statusBox.textContent=error.message||'تعذر تسجيل الدخول. حاول مرة أخرى.';}
  finally{btn.disabled=false;btn.textContent='تسجيل الدخول';}
 });
+
+document.getElementById('signupToggle').addEventListener('click',()=>{const b=document.getElementById('signupBox');b.style.display=b.style.display==='none'?'block':'none';});
+student.addEventListener('click',()=>{document.getElementById('linkCodeField').style.display='none';});
+guardian.addEventListener('click',()=>{document.getElementById('linkCodeField').style.display='block';});
+document.getElementById('signupBtn').addEventListener('click',async()=>{const s=document.getElementById('signupStatus'),b=document.getElementById('signupBtn');b.disabled=true;s.textContent='جارٍ إنشاء الحساب...';try{const r=await fetch(API_URL+'?action=signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:selectedRole,display_name:document.getElementById('newDisplay').value.trim(),username:document.getElementById('newUsername').value.trim(),password:document.getElementById('newPassword').value,student_code:document.getElementById('studentLinkCode').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error||'تعذر إنشاء الحساب');s.style.color='#13745f';s.textContent=d.message+(d.student_code?' — رمز ربط ولي الأمر: '+d.student_code:'')+'؛ سجّل الدخول الآن.';}catch(e){s.style.color='#a34d3e';s.textContent=e.message;}finally{b.disabled=false;}});
+
 </script>
 </body></html>
