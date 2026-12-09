@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b3f39">
-<title>منصة اختبارات الهيئة | شرحبيل</title>
+<title>منصة الاستعداد لاختبار الهيئة السعودية للصيدلة</title>
 <style>
 :root{--ink:#173b36;--muted:#6c817b;--green:#0d6b5b;--green2:#15927b;--mint:#e9f5ef;--line:#e1ebe6;--paper:#fff;--bg:#f4f8f6;--gold:#d7a64a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
@@ -36,13 +36,13 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
 <body>
 <div class="shell">
 <header class="top">
- <div class="brand"><div class="logo">🧪</div><div><small>مدرسة شرحبيل بن حسنة الثانوية</small><strong>بوابة التدريب والتهيئة لاختبارات الهيئة</strong></div></div>
+ <div class="brand"><div class="logo">🧪</div><div><small>منصة تدريبية خاصة ومستقلة</small><strong>بوابة التدريب والتهيئة لاختبار الهيئة</strong></div></div>
  <div class="hero">
   <div><div class="eyebrow">SPLE · SAUDI PHARMACIST LICENSURE EXAM</div><h1>استعد بثقة.<br>وتقدّم خطوة كل يوم.</h1><p>منصة تدريبية منظمة تساعدك على قياس مستواك، ومراجعة المفاهيم الصيدلانية، ومتابعة تقدمك في نماذج تدريبية مبنية على مخطط اختبار الهيئة.</p></div>
   <div class="hero-stat"><b>10 نماذج تدريبية</b><span>100 سؤال في كل نموذج<br>نتيجة مرحلية بعد كل 20 سؤالًا<br>متابعة التقدم عند العودة</span></div>
  </div>
 </header>
-<nav class="tabs" aria-label="التنقل"><button class="tab active" type="button">الرئيسية</button><button class="tab" type="button" onclick="document.getElementById('blueprint').scrollIntoView({behavior:'smooth'})">مخطط الاختبار</button><button class="tab" type="button" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">آلية التدريب</button></nav>
+<nav class="tabs" aria-label="التنقل"><button class="tab active" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'});setActiveTab(this)">الرئيسية</button><button class="tab" type="button" onclick="document.getElementById('blueprint').scrollIntoView({behavior:'smooth'})">مخطط الاختبار</button><button class="tab" type="button" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">آلية التدريب</button></nav>
 <div class="layout">
  <main>
   <section class="panel">
@@ -76,9 +76,10 @@ footer{text-align:center;color:#8a9b94;font-size:11px;padding:24px 8px 10px}
   <section class="panel" style="margin-top:16px"><b style="font-size:14px">مراجع علمية موثوقة</b><p style="font-size:11px;line-height:1.9;color:#71857d;margin:8px 0 0">سيُرفق بكل سؤال مرجع مباشر من جهات علمية ورسمية مثل SCFHS وSFDA وFDA وNIH وCDC وWHO والإرشادات السريرية المعتمدة.</p></section>
  </aside>
 </div>
-<footer>منصة تدريبية مستقلة · مدرسة شرحبيل بن حسنة الثانوية</footer>
+<footer>منصة تدريبية مستقلة للاستخدام الشخصي · الاستضافة التقنية فقط عبر موقع شرحبيل</footer>
 </div>
 <script>
+function setActiveTab(tab){document.querySelectorAll('.tabs .tab').forEach(x=>x.classList.remove('active'));tab.classList.add('active');}
 const student=document.getElementById('studentRole'),guardian=document.getElementById('guardianRole'),label=document.getElementById('identityLabel');
 let selectedRole='student';
 const statusBox=document.getElementById('loginStatus');
