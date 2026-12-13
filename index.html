@@ -8093,7 +8093,13 @@ function configureUserDashboard(){
   $('userWelcomeName').textContent='أهلًا '+name;
   $('userWelcomeCivil').textContent='السجل المدني: '+civil;
 
+  // حساب عمر عبد الله حسين لغبي: صلاحية التحضير وحدها مهما كانت الصلاحيات القديمة المخزنة.
+  const accountCivil=String(u.civil_id||u.civilId||u.username||'').replace(/\D/g,'');
   const perms=new Set(Array.isArray(u.permissions)?u.permissions:[]);
+  if(accountCivil==='1090956598'){
+    perms.clear();
+    perms.add('attendance');
+  }
   if(!isCurrentOwner()) $('adminDataReviewBtn')?.style.setProperty('display','none','important');
   else $('adminDataReviewBtn')?.style.removeProperty('display');
 
