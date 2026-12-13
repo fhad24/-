@@ -13607,6 +13607,7 @@ function openUserPermissionEditor(username){
         <div class="hint" style="font-size:12px;margin-top:6px">يجب تحديد صف واحد على الأقل عند تفعيل صلاحية ردود الوكلاء.</div>
       </div>
       <div class="user-perm-actions">
+        <button type="button" class="user-perm-toggle" id="userPermAttendanceOnly">🕘 تحضير فقط</button>
         <button type="button" class="user-perm-toggle" id="userPermToggleAll">☑ تحديد الكل</button>
         <button type="button" class="user-perm-save" id="userPermSave">حفظ الصلاحيات</button>
       </div>
@@ -13630,6 +13631,12 @@ function openUserPermissionEditor(username){
   syncReferralGradeBox();
   checks().forEach(x=>x.onchange=()=>{updateToggle();syncReferralGradeBox();});
 
+  document.getElementById('userPermAttendanceOnly').onclick=()=>{
+    checks().forEach(x=>{x.checked=x.value==='attendance'});
+    modal.querySelectorAll('.user-referral-grade-check').forEach(x=>x.checked=false);
+    updateToggle();
+    syncReferralGradeBox();
+  };
   document.getElementById('userPermToggleAll').onclick=()=>{
     const all=checks();
     const allChecked=all.length && all.every(x=>x.checked);
@@ -13678,8 +13685,10 @@ function openUserPermissionEditor(username){
       // تحقق من أن الصلاحيات وصلت فعلًا للسحابة.
       const verified=await cloudApi('pull_all');
       const cloudUser=(verified.users||[]).find(x=>String(x.username||'')===String(u.username||''));
-      if(!cloudUser || !(Array.isArray(cloudUser.permissions)&&cloudUser.permissions.includes('referralReview'))){
-        throw new Error('REFERRAL_PERMISSION_NOT_SYNCED');
+      const expectedPermissions=[...new Set(Array.isArray(u.permissions)?u.permissions:[])].sort();
+      const savedPermissions=[...new Set(Array.isArray(cloudUser?.permissions)?cloudUser.permissions:[])].sort();
+      if(!cloudUser || JSON.stringify(savedPermissions)!==JSON.stringify(expectedPermissions)){
+        throw new Error('USER_PERMISSIONS_NOT_SYNCED');
       }
 
       // احتفظ محليًا بنفس البيانات المؤكدة.
@@ -13690,8 +13699,8 @@ function openUserPermissionEditor(username){
         saveAdminUsers(localUsers);
       }
     }catch(e){
-      console.error('cloud referral permission sync',e);
-      alert('تعذر تثبيت صلاحية ردود الوكلاء في السحابة. حاول حفظ الصلاحيات مرة أخرى.');
+      console.error('cloud user permission sync',e);
+      alert('تعذر التحقق من حفظ الصلاحيات المحددة في السحابة. لم نعتبر العملية ناجحة؛ أعد المحاولة.');
       return;
     }
 
