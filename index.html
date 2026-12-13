@@ -881,11 +881,17 @@
     body.user-permissions-only .admin-toolbar{display:none!important}
     body.user-permissions-only .admin-footer-card,
     body.user-permissions-only #attendancePanel{display:none!important}
+    /* بوابة المستخدم: لا تعرض لوحة الإدارة أو بيانات الطلاب قبل اختيار صلاحية محددة */
+    body.user-permissions-only .admin-toolbar,
+    body.user-permissions-only .admin-footer-card,
+    body.user-permissions-only #attendancePanel,
     body.user-permissions-only .admin-data-view,
     body.user-permissions-only .admin-summary-row,
     body.user-permissions-only .admin-mini-row,
     body.user-permissions-only .admin-data-card,
-    body.user-permissions-only .admin-filters{display:block!important}
+    body.user-permissions-only .admin-filters,
+    body.user-permissions-only .admin-import-box,
+    body.user-permissions-only .add-student-btn{display:none!important}
 
     /* شاشة إضافة/تعديل الطلاب للمستخدمين: أبقِ فقط القسم المطلوب */
     body.user-permissions-only .admin-import-box,
@@ -8103,21 +8109,8 @@ function configureUserDashboard(){
   portal.classList.remove('hidden');
   if($('attendanceWhatsAppSelected')) $('attendanceWhatsAppSelected').style.setProperty('display','none','important');
 
-  // إظهار نفس بيانات لوحة الأدمن للمستخدمين (عرض فقط حسب صلاحياتهم)
-  document.querySelectorAll('.admin-data-view').forEach(el=>{
-    el.classList.remove('hidden');
-    el.style.display='';
-  });
-  document.querySelectorAll('.admin-summary-row,.admin-mini-row,.admin-data-card,.admin-filters').forEach(el=>{
-    el.classList.remove('hidden');
-    el.style.removeProperty('display');
-  });
-  const toolbar=document.querySelector('.admin-toolbar');
-  if(toolbar){
-    toolbar.classList.add('hidden');
-    toolbar.style.display='none';
-  }
-  try{ showAdminView('data'); }catch(e){}
+  // تبقى الصفحة الرئيسية للمستخدم في بوابة الصلاحيات فقط.
+  // لا نفتح لوحة بيانات الطلاب تلقائيًا؛ كل شاشة تُفتح من زر صلاحيتها المحددة.
 
   const name=String(u.name||u.displayName||u.username||'المستخدم');
   const civil=String(u.civil_id||u.civilId||u.username||'—');
