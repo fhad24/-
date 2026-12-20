@@ -13950,10 +13950,12 @@ async function saveAttendanceLog(rows,cloudRows=null){
   const rowsToSync=Array.isArray(cloudRows)?cloudRows:rows;
   if(!localStorage.getItem('cloudAdminToken')) throw new Error('انتهت جلسة الدخول');
   const result=await cloudApi('sync_attendance',{attendance:rowsToSync});
-  if(!result || result.ok!==true || result.saved===false){
-    throw new Error(result?.error||'لم يؤكد الخادم حفظ سجلات التحضير');
+  if(!result || result.ok!==true || result.saved===false || Number(result.skipped||0)>0 ||
+     (result.savedCount!=null && Number(result.savedCount)<rowsToSync.length)){
+    throw new Error(result?.error||'لم يؤكد الخادم حفظ جميع سجلات التحضير');
   }
-  localStorage.setItem('attendanceLog',JSON.stringify(rows));
+  // امتلاء ذاكرة المتصفح لا يعني فشل الكتابة بعد تأكيد الخادم.
+  try{localStorage.setItem('attendanceLog',JSON.stringify(rows));}catch(e){console.warn('attendance cache',e);}
   return result;
 }
 
@@ -13987,12 +13989,9 @@ async function getFreshAttendanceRowsForLateCheck(localRows){
   let rows=Array.isArray(localRows)?localRows.slice():[];
   if(!localStorage.getItem('cloudAdminToken')) return rows;
   try{
-    const remote=await cloudApi('pull_all');
-    const remoteRows=(Array.isArray(remote?.attendance)?remote.attendance:[]).map(normalizeCloudAttendanceRow);
-    const merged=new Map();
-    remoteRows.forEach(x=>merged.set(attendanceRecordKey(x),x));
-    rows.forEach(x=>merged.set(attendanceRecordKey(x),x));
-    return [...merged.values()];
+    const remote=await cloudApi('pull_attendance');
+    if(remote?.ok!==true || !Array.isArray(remote.attendance)) throw new Error('ATTENDANCE_READ_FAILED');
+    return remote.attendance.map(normalizeCloudAttendanceRow);
   }catch(e){
     console.warn('fresh late duplicate check',e);
     return rows;
@@ -16620,6 +16619,7 @@ async function renderAttendanceMonitoring(){
 }
 
 async function renderAttendancePage(){
+  refreshAttendanceSchoolDay();
   syncAdminWholeClassAttendanceButton();
   if((attendanceListView==='present'||attendanceListView==='late') && localStorage.getItem('cloudAdminToken')){
     try{ await cloudPullAttendanceFast(); }catch(e){ console.warn('attendance cloud refresh',e); }
@@ -17514,12 +17514,28 @@ if($('attendanceDeleteSelected')) $('attendanceDeleteSelected').onclick=async()=
 let attendanceMode='late';
 let attendanceListView='late';
 let attendancePresentFilterDate=todayKey();
+let attendanceFilterSchoolDay=attendancePresentFilterDate;
 let attendancePresentFilterHijriDate=(()=>{
   try{
     const p=gregorianToHijriParts(todayKey());
     return p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0');
   }catch(e){return ''}
 })();
+// تتبع اليوم الحالي فقط إذا كانت الشاشة عليه، مع إبقاء التاريخ السابق المختار يدوياً.
+function refreshAttendanceSchoolDay(forceToday=false){
+  const current=todayKey(), previous=attendanceFilterSchoolDay;
+  attendanceFilterSchoolDay=current;
+  if(!forceToday && (current===previous || attendancePresentFilterDate!==previous)) return false;
+  if(attendancePresentFilterDate===current && attendancePresentFilterHijriDate) return false;
+  attendancePresentFilterDate=current;
+  const p=gregorianToHijriParts(current);
+  attendancePresentFilterHijriDate=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0');
+  const hidden=$('attendancePresentFilterGregorianDate');
+  if(hidden) hidden.value=current;
+  const display=$('attendancePresentHijriDisplay');
+  if(display) display.textContent=attendancePresentHijriLabel(current);
+  return true;
+}
 let attendanceSelectedId='';
 let attendancePresentSelectedIds=new Set();
 
@@ -17530,6 +17546,8 @@ function ensureAttendanceSelectionDay(){
   if(__attendanceSelectionDay!==current){
     __attendanceSelectionDay=current;
     attendancePresentSelectedIds.clear();
+    attendanceSelectedId='';
+    refreshAttendanceSchoolDay();
   }
   return current;
 }
@@ -17734,15 +17752,24 @@ function restoreAttendanceSelectionsForMode(mode){
 }
 
 function openAttendanceModal(mode){
+  refreshAttendanceSchoolDay(true);
   ensureAttendanceSelectionDay();
   attendanceEditingIndex=-1;
 
   // اجلب أحدث الطلاب والحضور فور فتح النافذة، خصوصًا للمستخدمين العاديين.
   if(localStorage.getItem('cloudAdminToken')){
-    cloudPullToLocal().then(()=>{
+    const openingDay=todayKey();
+    const request=getStudents().length ? cloudPullAttendanceFast() : cloudPullToLocal();
+    request.then(()=>{
       try{
+        if(attendanceMode!==mode || todayKey()!==openingDay || $('attendanceStudentModal')?.classList.contains('hidden')) return;
+        const currentSelections=new Set(attendancePresentSelectedIds);
         fillAttendanceClasses();
-        restoreAttendanceSelectionsForMode(mode);
+        if(mode==='late'){
+          restoreAttendanceSelectionsForMode(mode);
+          currentSelections.forEach(id=>attendancePresentSelectedIds.add(id));
+          persistLateSelections();
+        }
         renderAttendanceStudentList();
       }catch(e){}
     }).catch(e=>console.warn('attendance modal live bootstrap',e));
@@ -18240,7 +18267,7 @@ async function renderAttendanceStudentList(){
         // ثبّت علامة التحديد فورًا ولا تسمح لأي إعادة رسم متأخرة بإزالتها.
         box.checked=true;
         box.setAttribute('checked','checked');
-        if(attendanceMode==='late') showAttendanceSavedMessage('✅ تم الحفظ');
+        if(attendanceMode==='late') showAttendanceSavedMessage('جاري حفظ التأخر في الخادم...');
         queueAttendanceInstantSave(id);
       }else{
         // ارفع التحديد محليًا فورًا حتى يبقى صحيحًا عند إغلاق اللوحة وفتحها.
@@ -18620,7 +18647,7 @@ async function flushAttendanceInstantSave(){
   try{
     const recorder=attendanceMode==='late' ? getCurrentAttendanceRecorder() : getSelectedAttendanceTeacher();
     const now=new Date();
-    const date=todayKey();
+    const date=riyadhDateKey(now);
     const hp=gregorianToHijriParts(date);
     const base={
       date,
@@ -18640,6 +18667,7 @@ async function flushAttendanceInstantSave(){
     const studentsNow=getStudents();
     const roster=attendanceWholeClassRoster?.students||[];
     let rows=getAttendanceLog();
+    if(attendanceMode==='late') rows=await getFreshAttendanceRowsForLateCheck(rows);
     const cloudRows=[];
     const skipped=[];
 
@@ -18723,8 +18751,8 @@ async function flushAttendanceInstantSave(){
     const n=cloudRows.length;
   }catch(e){
     console.error('instant attendance save',e);
-    ids.forEach(id=>__attendanceInstantPending.add(id));
-    if(attendanceMode==='late') showAttendanceSavedMessage('❌ '+String(e?.message||'تعذر الحفظ'));
+    ids.forEach(id=>{if(!__attendanceInstantCancelled.has(String(id)))__attendanceInstantPending.add(id)});
+    if(attendanceMode==='late') showAttendanceSavedMessage('❌ تعذر تأكيد الحفظ، ستُعاد المحاولة: '+String(e?.message||''));
 
   }finally{
     __attendanceInstantBusy=false;
@@ -18827,7 +18855,12 @@ if($('saveAttendanceStudentBtn')) $('saveAttendanceStudentBtn').onclick=async (e
   ev.preventDefault();
   ev.stopPropagation();
   const btn=$('saveAttendanceStudentBtn');
+  if(btn.disabled) return;
   try{
+    if(attendanceEditingIndex<0){
+      refreshAttendanceSchoolDay(true);
+      ensureAttendanceSelectionDay();
+    }
     let selectedGroup=((attendanceMode==='present'||attendanceMode==='late') && attendancePresentSelectedIds.size)
       ? [...attendancePresentSelectedIds]
       : [];
@@ -18926,7 +18959,7 @@ if($('saveAttendanceStudentBtn')) $('saveAttendanceStudentBtn').onclick=async (e
         return true;
       });
 
-      if(duplicateLate){
+      if(duplicateLate && (!selectedGroup.length || attendanceEditingIndex>=0)){
         const who=duplicateLate.teacherName ? ` بواسطة ${duplicateLate.teacherName}` : '';
         const when=duplicateLate.time ? ` الساعة ${duplicateLate.time}` : '';
         alert(`⚠️ سبق رصد تأخر الطالب ${record.name} اليوم${who}${when}.\nلا يمكن تسجيل التأخر مرة أخرى في نفس اليوم.`);
@@ -19020,13 +19053,13 @@ if($('saveAttendanceStudentBtn')) $('saveAttendanceStudentBtn').onclick=async (e
 
     // رسالة النجاح لا تظهر إلا بعد تأكيد الحفظ في السحابة.
 
-    if(savedMode==='present'){
+    if(savedMode==='present'||savedMode==='late'){
       const success=$('attendanceSaveSuccess');
       if(success) success.classList.remove('hidden');
       btn.textContent='✅ تم الحفظ بنجاح';
       btn.disabled=true;
-      const savedCount=selectedGroup.length || 1;
-      showAttendanceSavedMessage(savedCount>1 ? ('✅ تم حفظ حضور '+savedCount+' طلاب بنجاح') : '✅ تم الحفظ بنجاح');
+      const savedCount=rowsForCloud.length;
+      showAttendanceSavedMessage(savedMode==='late' ? ('✅ تم حفظ تأخر '+savedCount+' طالب بنجاح') : (savedCount>1 ? ('✅ تم حفظ حضور '+savedCount+' طلاب بنجاح') : '✅ تم الحفظ بنجاح'));
       toast('✅ تم الحفظ بنجاح');
       await new Promise(resolve=>setTimeout(resolve,700));
     }
@@ -19050,8 +19083,8 @@ if($('saveAttendanceStudentBtn')) $('saveAttendanceStudentBtn').onclick=async (e
   }catch(err){
     console.error('attendance save failed',err);
     const msg=String(err?.message||err||'تعذر الحفظ');
-    alert('❌ لم يتم حفظ الحضور كاملًا.\n'+msg);
-    toast('تعذر حفظ الحضور كاملًا');
+    alert('❌ لم يتم تأكيد حفظ التحضير بالكامل من الخادم.\n'+msg);
+    toast('تعذر تأكيد حفظ التحضير');
   }finally{
     btn.disabled=false;
     btn.textContent='حفظ';
@@ -19414,7 +19447,15 @@ function renderAttendancePresentHijriCalendar(){
 }
 
 function initAttendancePresentHijriFilter(){
-  if(!attendancePresentFilterDate) attendancePresentFilterDate=todayKey();
+  refreshAttendanceSchoolDay();
+  if(!attendancePresentFilterDate){
+    const hidden=$('attendancePresentFilterGregorianDate');
+    if(hidden) hidden.value='';
+    const display=$('attendancePresentHijriDisplay');
+    if(display) display.textContent='كل الأيام';
+    renderAttendancePresentHijriCalendar();
+    return;
+  }
   if(!attendancePresentFilterHijriDate){
     const p=gregorianToHijriParts(attendancePresentFilterDate);
     attendancePresentFilterHijriDate=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0');
@@ -23493,18 +23534,21 @@ function attendanceLiveSignature(rows){
 }
 setInterval(async()=>{
   if(__attendanceLiveBusy || !localStorage.getItem('cloudAdminToken')) return;
+  // لا تستبدل سجل المتصفح أو مربعات الاختيار أثناء إرسال التأخر.
+  if(__attendanceInstantBusy || __attendanceInstantPending.size) return;
   __attendanceLiveBusy=true;
   try{
+    const dayChanged=refreshAttendanceSchoolDay();
     const rows=await cloudPullAttendanceFast();
     const sig=attendanceLiveSignature(rows);
     const changed=sig!==__attendanceLiveSignature;
     if(!__attendanceLiveSignature) __attendanceLiveSignature=sig;
-    if(changed){
+    if(changed || dayChanged){
       __attendanceLiveSignature=sig;
       const panelOpen=$('attendancePanel') && !$('attendancePanel').classList.contains('hidden');
       const modalOpen=$('attendanceStudentModal') && !$('attendanceStudentModal').classList.contains('hidden');
       if(panelOpen) await renderAttendancePage();
-      if(modalOpen){
+      if(modalOpen && !__attendanceInstantBusy && !__attendanceInstantPending.size){
         try{
           restoreAttendanceSelectionsForMode(attendanceMode);
           await renderAttendanceStudentList();
@@ -23525,7 +23569,7 @@ setTimeout(async()=>{
     const rows=await cloudPullAttendanceFast();
     __attendanceLiveSignature=attendanceLiveSignature(rows);
     if($('attendancePanel') && !$('attendancePanel').classList.contains('hidden')) await renderAttendancePage();
-    if($('attendanceStudentModal') && !$('attendanceStudentModal').classList.contains('hidden')){
+    if($('attendanceStudentModal') && !$('attendanceStudentModal').classList.contains('hidden') && !__attendanceInstantBusy && !__attendanceInstantPending.size){
       restoreAttendanceSelectionsForMode(attendanceMode);
       await renderAttendanceStudentList();
     }
